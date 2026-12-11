@@ -1,0 +1,15 @@
+:root {
+  --vp-c-brand-1: #58cc02;
+  --vp-c-brand-2: #46a302;
+  --vp-c-brand-3: #78d83a;
+}
+
+.VPHomeHero .name {
+  background: linear-gradient(120deg, #58cc02 20%, #9be564 80%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.VPHomeHero .image-bg {
+  background-image: radial-gradient(circle, rgba(88, 204, 2, 0.24), transparent 68%);
+}

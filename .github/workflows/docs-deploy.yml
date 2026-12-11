@@ -1,0 +1,58 @@
+name: Deploy documentation Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "wrangler.docs.toml"
+      - ".github/workflows/docs-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duo-streak-viewer-docs-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Install locked documentation dependencies
+        working-directory: docs
+        run: npm ci
+      - name: Build VitePress documentation
+        working-directory: docs
+        run: npm run docs:build
+      - name: Check deployment credentials
+        id: credentials
+        shell: bash
+        run: |
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "Cloudflare secrets are not configured; documentation deployment is skipped."
+            echo "Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to enable deployment."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Cloudflare deployment credentials are configured; secret values are not printed."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy documentation Worker
+        if: steps.credentials.outputs.deploy == 'true'
+        run: npx wrangler deploy --config wrangler.docs.toml
+      - name: Report skipped deployment
+        if: steps.credentials.outputs.deploy != 'true'
+        run: echo "Documentation build passed; Worker deployment was not run because required secrets are missing."
